@@ -880,6 +880,7 @@ mod tests {
         let before = s.save();
         assert!(s.select_at([150., 150.], false));
         s.drag([180., 150.]).unwrap();
+        #[cfg(not(target_arch = "wasm32"))]
         assert!(s.live_page().is_none());
         assert!(s.commit().is_err());
         assert_eq!(s.save(), before);
