@@ -1,0 +1,3 @@
+# These fixtures pin the exact UTF-8 page bytes on every checkout.
+/render/fixtures/folio/*.json text eol=lf
+/render/verify-pages.sh text eol=lf
