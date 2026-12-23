@@ -1,0 +1,13 @@
+[package]
+name = "canvas-replay"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[lib]
+crate-type = ["rlib", "cdylib"]
+
+[dependencies]
+canvas-engine = { path = "../engine" }
+serde.workspace = true
+serde_json.workspace = true
