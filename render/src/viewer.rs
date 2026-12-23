@@ -10,6 +10,15 @@ pub struct Viewer {
     transition: Option<(Camera, Camera)>,
 }
 
+// Only the compatibility harness needs the bytes behind the read-only view.
+#[cfg(feature = "page-replay")]
+#[wasm_bindgen]
+impl Viewer {
+    pub fn saved_page_for_test(&self) -> Vec<u8> {
+        self.session.save()
+    }
+}
+
 #[wasm_bindgen]
 impl Viewer {
     #[wasm_bindgen(constructor)]

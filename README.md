@@ -16,6 +16,10 @@ On 21 December 2026 Aven requested inline media players that follow their cards 
 
 Implementation builds on the Aven Canvas board and camera at a43a70b in `render/src/{scene,folio,macos}.rs`. The geometry test `media_frame_tracks_camera_drag_and_occlusion` covers pan, anchor zoom, draft drag, cancellation, deletion and overlapping cards.
 
+## Folio page compatibility
+
+Run [the full-page checks](render/fixtures/folio/README.md) with `sh render/verify-pages.sh` to exercise native open/save, the Wasm viewer and checkpoint references. The geometry replay below covers the nested drawing separately.
+
 ## Reproduce
 
 From this directory, use rustup with the [pinned toolchain and WASM target](rust-toolchain.toml), plus Node.js. The default parity test has no npm dependencies.

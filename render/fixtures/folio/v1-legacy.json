@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "drawing": {
+    "version": 1,
+    "rectangles": [{"id": 7, "origin": [10, 20], "size": [160, 100]}],
+    "connectors": []
+  },
+  "notes": {"7": "First note"},
+  "styles": {"7": {
+    "color": 1234, "opacity": 100, "width": 2, "fill": 0, "fill_opacity": 12,
+    "radius": 0, "font": "sans", "size": 16, "align": "left", "vertical": "middle"
+  }}
+}

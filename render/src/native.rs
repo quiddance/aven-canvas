@@ -1054,6 +1054,10 @@ unsafe extern "C" fn aven_folio_copy_camera(target: *mut Canvas, source: *const 
 }
 
 #[cfg(test)]
+#[path = "page_compatibility.rs"]
+mod page_compatibility;
+
+#[cfg(test)]
 mod tests {
     use super::*;
 

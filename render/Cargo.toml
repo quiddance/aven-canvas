@@ -14,6 +14,7 @@ required-features = ["native-bench"]
 
 [features]
 viewer = ["folio"]
+page-replay = ["viewer"]
 folio = ["dep:pollster", "dep:glifo", "dep:parley", "vello_gpu/text", "vello_gpu/blurred_rounded_rect"]
 native-bench = ["dep:pollster"]
 

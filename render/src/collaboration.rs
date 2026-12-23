@@ -186,6 +186,23 @@ unsafe extern "C" fn aven_folio_rebase(
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn page_compatibility_rebase_keeps_stable_ids_and_references() {
+        let base: Value =
+            serde_json::from_slice(include_bytes!("../fixtures/folio/checkpoint.json")).unwrap();
+        let first = base["order"]["rectangles"][0].as_str().unwrap();
+        let second = base["order"]["rectangles"][1].as_str().unwrap();
+        let mut local = base.clone();
+        local["notes"][first] = json!("Edited");
+        let mut head = base.clone();
+        head["rectangles"][second]["origin"] = json!([340, 100]);
+        let input = serde_json::to_vec(&[&base, &local, &head]).unwrap();
+        let merged: Value = serde_json::from_slice(&rebase(&input).unwrap()).unwrap();
+        head["notes"][first] = json!("Edited");
+        assert_eq!(merged, head);
+    }
+
     fn fixture() -> Value {
         let mut v = json!({"title":"Base","pageVersion":3,"order":{"rectangles":["a"],"connectors":[],"groups":[]}});
         for name in TABLES {
