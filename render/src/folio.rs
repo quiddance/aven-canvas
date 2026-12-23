@@ -305,6 +305,9 @@ impl Session {
             if loose.is_some() {
                 continue;
             }
+            if !details.valid() {
+                return None;
+            }
             if next != *link {
                 page.drawing = page.drawing.reconnected(next).ok()?;
             }

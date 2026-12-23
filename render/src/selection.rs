@@ -642,11 +642,23 @@ impl Session {
             origin: [p.rect.x0, p.rect.y0],
             size: self.frame_size(id, p.rect),
         }))?;
+        // A remote bend can leave the document range even when every frame fits.
+        let mut adjusted = Vec::new();
         for link in drawing.connectors() {
-            if let Some(details) = self.links.get_mut(&link.id) {
-                self.multi.adjust_link(*link, details);
+            if !self.multi.ids.contains(&link.start.rect)
+                || !self.multi.ids.contains(&link.end.rect)
+            {
+                continue;
+            }
+            if let Some(mut details) = self.links.get(&link.id).cloned() {
+                self.multi.adjust_link(*link, &mut details);
+                if !details.valid() {
+                    return Err(Error::InvalidDocument);
+                }
+                adjusted.push((link.id, details));
             }
         }
+        self.links.extend(adjusted);
         for (&id, p) in &self.multi.preview {
             if let Some(mark) = self.multi.strokes.remove(&id) {
                 self.marks.insert(id, mark);
@@ -854,6 +866,24 @@ mod tests {
         let reopened = Session::open(Some(&s.save())).unwrap();
         assert_eq!(reopened.media[&3], image);
         assert_eq!(reopened.media[&6].turns, 2);
+    }
+
+    #[test]
+    fn invalid_transformed_bend_rejects_the_entire_move() {
+        let mut s = board();
+        s.selected = Some(1);
+        s.arm(false);
+        assert!(s.connect([300., 150.]).unwrap());
+        s.links.get_mut(&4).unwrap().bends = vec![[999_999_999., 0.]];
+        s.set_members(Members::from([1, 2]), 0.);
+        s.group_selection(true).unwrap();
+        let before = s.save();
+        assert!(s.select_at([150., 150.], false));
+        s.drag([180., 150.]).unwrap();
+        assert!(s.live_page().is_none());
+        assert!(s.commit().is_err());
+        assert_eq!(s.save(), before);
+        Session::open(Some(&s.save())).unwrap();
     }
 
     #[test]
