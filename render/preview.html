@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline' 'wasm-unsafe-eval'; connect-src 'none'">
+<title>Folio · Postcards</title>
+<style>
+* { box-sizing:border-box }
+body { margin:0; color:#292621; background:#f5f2ea; font:14px system-ui,sans-serif; display:grid; min-height:100dvh; grid-template-rows:auto 1fr auto }
+header, footer, nav { display:flex; align-items:center; gap:14px; flex-wrap:wrap }
+header,footer { padding:16px 3vw; justify-content:space-between }
+h1 { font-size:18px; font-weight:580; margin:0; letter-spacing:-.4px }
+h1 span { color:#aa492e; margin-right:10px }
+button { font:inherit; border:1px solid #d4cfc5; background:#fffefa; border-radius:9px; padding:6px 12px; cursor:pointer; min-height:36px }
+button:hover { border-color:#a44b29; color:#a44b29 }
+button:active { background:#f7daca }
+output { font-variant-numeric:tabular-nums; min-width:4ch; text-align:center }
+nav { gap:6px }
+main { display:grid; place-items:center; align-self:center }
+canvas { display:block; width:min(100vw, (100dvh - 140px) * 5 / 3); min-width:260px; max-width:100%; height:auto; cursor:grab; touch-action:none }
+canvas:active { cursor:grabbing }
+canvas:focus-visible, button:focus-visible { outline:3px solid #3154be; outline-offset:-3px }
+footer { color:#625d54; font-size:13px; padding-bottom:22px }
+#message { margin:0; max-width:65ch }
+</style>
+<header>
+<h1><span>Folio</span> Postcards</h1>
+<nav aria-label="Canvas view">
+<button id="minus" aria-label="Zoom out">−</button><output id="zoom">200%</output>
+<button id="plus" aria-label="Zoom in">+</button>
+<button id="fit">Fit all</button><button id="home">Reset view</button>
+</nav>
+</header>
+<main>
+<canvas tabindex="0" width="1280" height="768" aria-label="Postcards. Use arrow keys to pan, plus and minus to zoom." aria-describedby="message"></canvas>
+</main>
+<footer><p id="message" role="status">Preparing the local WebGPU preview…</p>
+<span>10,000 cards · 5,000 links · Session only</span></footer>
+<script type="module">
+/* BINDINGS */
+const canvas = document.querySelector("canvas");
+const message = document.querySelector("#message");
+const zoom = document.querySelector("#zoom");
+const fail = err => { message.textContent = "This local preview needs a WebGPU browser. " + String(err); };
+async function start() {
+    // The source file is also an entry point from the repository README.
+    // Only the standalone package contains the generated Rust bindings.
+    if (typeof initSync === "undefined") {
+        const link = document.createElement("a");
+        link.href = "../target/folio-preview.html";
+        link.textContent = "Open the built Folio preview";
+        document.querySelector("main").replaceChildren(link);
+        message.textContent = "If the preview is missing, run sh render/build.sh from the repository root.";
+        location.replace(link.href);
+        return;
+    }
+    const binary = Uint8Array.from(atob("WASM_BASE64"), c => c.charCodeAt(0));
+    initSync({ module: binary });
+    const preview = await Preview.create(canvas);
+    let frame = 0;
+    let gesture;
+    function schedule() {
+        if (frame) return;
+        frame = requestAnimationFrame(() => {
+            frame = 0;
+            try {
+                canvas.dataset.visible = preview.draw();
+                zoom.textContent = Math.round(preview.zoom()*100) + "%";
+            } catch (err) { fail(err); }
+        });
+    }
+    function point(e) {
+        const b = canvas.getBoundingClientRect();
+        return [(e.clientX-b.left)*canvas.width/b.width, (e.clientY-b.top)*canvas.height/b.height];
+    }
+    function scale(factor, [x,y]=[640,384]) {
+        preview.scale_about(x,y,factor);
+        schedule();
+    }
+    canvas.onwheel = e => {
+        e.preventDefault();
+        if (!gesture) scale(Math.exp(-e.deltaY*(e.ctrlKey ? .01 : .002)),point(e));
+    };
+    canvas.onpointerdown = e => {
+        if (gesture || e.button !== 0) return;
+        canvas.setPointerCapture(e.pointerId);
+        const [x,y] = point(e);
+        gesture = {id:e.pointerId,x,y,card:!e.shiftKey && preview.begin(x,y)};
+        schedule();
+    };
+    canvas.onpointermove = e => {
+        if (gesture?.id !== e.pointerId) return;
+        const [x,y] = point(e);
+        if (gesture.card) preview.drag(x,y);
+        else preview.pan(x-gesture.x,y-gesture.y);
+        Object.assign(gesture,{x,y});
+        schedule();
+    };
+    function finish(commit) {
+        if (gesture?.card) preview.finish(commit);
+        gesture = null;
+        schedule();
+    }
+    canvas.onpointerup = e => {
+        if (gesture?.id !== e.pointerId) return;
+        canvas.onpointermove(e);
+        finish(true);
+    };
+    canvas.onpointercancel = canvas.onlostpointercapture = e => {
+        if (gesture?.id === e.pointerId) finish(false);
+    };
+    canvas.onkeydown = e => {
+        const arrows = {ArrowLeft:[60,0],ArrowRight:[-60,0],ArrowUp:[0,60],ArrowDown:[0,-60]};
+        if (e.key === "Escape") finish(false);
+        if (gesture || e.metaKey || e.ctrlKey) return;
+        if (arrows[e.key]) {e.preventDefault(); preview.pan(...arrows[e.key]); schedule();}
+        if (e.key === "+" || e.key === "=") scale(1.35);
+        if (e.key === "-") scale(1/1.35);
+    };
+    document.querySelector("#minus").onclick = () => scale(1/1.35);
+    document.querySelector("#plus").onclick = () => scale(1.35);
+    document.querySelector("#fit").onclick = () => {preview.fit(); schedule();};
+    document.querySelector("#home").onclick = () => {preview.home(); schedule();};
+    message.textContent = "Drag a card to move it. Shift-drag to pan. Scroll to zoom.";
+    schedule();
+}
+start().catch(fail);
+</script>
+</html>

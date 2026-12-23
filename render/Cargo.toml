@@ -1,0 +1,38 @@
+[package]
+name = "canvas-render"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[lib]
+crate-type = ["rlib", "cdylib", "staticlib"]
+
+[[bin]]
+name = "native"
+path = "src/bin/native.rs"
+required-features = ["native-bench"]
+
+[features]
+viewer = ["folio"]
+folio = ["dep:pollster", "dep:glifo", "dep:parley", "vello_gpu/text", "vello_gpu/blurred_rounded_rect"]
+native-bench = ["dep:pollster"]
+
+[dependencies]
+canvas-engine = { path = "../engine" }
+serde_json.workspace = true
+serde.workspace = true
+glifo = { version = "0.6", optional = true, default-features = false, features = ["std"] }
+parley = { version = "0.14", optional = true }
+web-time = "1.1"
+vello_gpu = { version = "0.5", default-features = false, features = ["wgpu", "std"] }
+wgpu = { version = "30", default-features = false, features = ["std", "wgsl", "metal", "webgpu"] }
+futures-channel = "0.3"
+rstar = "0.12"
+
+pollster = { version = "0.4", optional = true }
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wasm-bindgen = "=0.2.130"
+wasm-bindgen-futures = "0.4"
+console_error_panic_hook = "0.1"
+web-sys = { version = "0.3", features = ["HtmlCanvasElement"] }
