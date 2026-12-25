@@ -9,7 +9,7 @@ publish = false
 [lib]
 name = "canvas_render_native"
 path = "../render/src/native_lib.rs"
-crate-type = ["staticlib"]
+crate-type = ["staticlib", "rlib"]
 
 [features]
 default = ["folio"]
@@ -24,3 +24,7 @@ glifo = { version = "0.6", default-features = false, features = ["std"] }
 parley = "0.14"
 pollster = "0.4"
 rstar = "0.12"
+crc32fast = "1"
+flate2 = "1"
+png = "0.18"
+url = "2"

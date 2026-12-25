@@ -1,5 +1,6 @@
 use eidos_canvas as drawing;
 mod collaboration;
+pub mod export;
 mod folio;
 mod inline;
 mod link_paint;

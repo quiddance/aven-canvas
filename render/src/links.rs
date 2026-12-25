@@ -431,7 +431,7 @@ impl Session {
         (link, details, loose)
     }
 
-    fn line(&self, link: Connector) -> Line {
+    pub(crate) fn line(&self, link: Connector) -> Line {
         let (link, details, loose) = self.displayed_link(link);
         let route = self.route(link, &details, loose);
         Line {

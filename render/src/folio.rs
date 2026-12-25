@@ -652,7 +652,7 @@ impl Session {
         std::array::from_fn(|i| self.camera.origin[i] + p[i] / self.camera.scale)
     }
 
-    fn content_bounds(&self) -> Option<(Point, Point)> {
+    pub(crate) fn content_bounds(&self) -> Option<(Point, Point)> {
         let rects = self.board.editor.document().rectangles();
         rects.first()?;
         let mut lo = [f64::INFINITY; 2];
