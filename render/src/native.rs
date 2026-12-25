@@ -634,6 +634,24 @@ fn paint_folio(
     layout: &mut LayoutContext<usize>,
     scale: f64,
 ) {
+    paint_page(s, scene, gpu, fonts, layout, scale, Surface::Editor);
+}
+
+#[derive(Clone, Copy, PartialEq)]
+pub(crate) enum Surface {
+    Editor,
+    Export,
+}
+
+pub(crate) fn paint_page(
+    s: &mut Session,
+    scene: &mut Scene,
+    gpu: &mut Gpu,
+    fonts: &mut FontContext,
+    layout: &mut LayoutContext<usize>,
+    scale: f64,
+    surface: Surface,
+) {
     let camera = Camera {
         origin: s.camera.origin,
         scale: s.camera.scale * scale,
@@ -701,7 +719,17 @@ fn paint_folio(
             margin,
         },
         |_, scene, c| {
-            marks::paper(scene, c, scale);
+            if surface == Surface::Editor {
+                marks::paper(scene, c, scale);
+            } else {
+                scene.set_paint(Color::from_rgb8(250, 250, 248));
+                scene.fill_rect(&Rect::new(
+                    0.,
+                    0.,
+                    scene.width().into(),
+                    scene.height().into(),
+                ));
+            }
             drawing.paint_lines(scene, c, scale)
         },
         |scene, id, bounds| {
@@ -717,6 +745,8 @@ fn paint_folio(
                 scene.set_transform(rotation);
                 if let Some(size) = gpu.image_size(id) {
                     media.paint(scene, id, bounds, size);
+                } else if surface == Surface::Export {
+                    crate::export::placeholder(scene, media.kind, bounds);
                 } else {
                     scene.set_paint(Color::from_rgb8(217, 220, 228));
                     scene.fill_rect(&bounds);
@@ -802,7 +832,7 @@ fn paint_folio(
             }
             let text = if editing {
                 composition.as_deref().unwrap_or(text)
-            } else if text.is_empty() {
+            } else if text.is_empty() && surface == Surface::Editor {
                 if plain { "Text" } else { "Note" }
             } else {
                 text
@@ -833,8 +863,13 @@ fn paint_folio(
     );
     inline.composition = composition;
     s.inline = inline;
-    for line in &drawing.lines {
-        crate::link_paint::paint_label(scene, &mut gpu.resources, fonts, layout, line, camera);
+    if surface == Surface::Export || camera.scale >= 0.15 {
+        for line in &drawing.lines {
+            crate::link_paint::paint_label(scene, &mut gpu.resources, fonts, layout, line, camera);
+        }
+    }
+    if surface == Surface::Export {
+        return;
     }
     drawing.paint_controls(scene, camera, scale);
     s.paint_selection(scene, camera, scale);

@@ -106,18 +106,23 @@ fn shaft(
     result
 }
 
-fn tip(scene: &mut Scene, kind: Tip, p: Point, angle: f64, width: f64, length: f64, ink: Color) {
+pub(crate) fn tip_path(
+    kind: Tip,
+    p: Point,
+    angle: f64,
+    width: f64,
+    length: f64,
+) -> Option<BezPath> {
     if kind == Tip::None {
-        return;
+        return None;
     }
     let u = Vec2::from_angle(angle);
     let v = Vec2::new(-u.y, u.x);
     let half = length * 0.45;
     let join = p - u * kind.inset(length, width);
     let mut path = BezPath::new();
-    scene.set_paint(ink);
     match kind {
-        Tip::Dot => dot(scene, join, half, ink),
+        Tip::Dot => path = Circle::new(join, half).to_path(0.1),
         Tip::Arrow | Tip::Diamond => {
             path.move_to(p);
             path.line_to(join + v * half);
@@ -126,15 +131,14 @@ fn tip(scene: &mut Scene, kind: Tip, p: Point, angle: f64, width: f64, length: f
             }
             path.line_to(join - v * half);
             path.close_path();
-            scene.fill_path(&path);
         }
         Tip::Bar => {
             path.move_to(join + v * half);
             path.line_to(join - v * half);
-            stroke(scene, &path, width, ink);
         }
         Tip::None => {}
     }
+    Some(path)
 }
 
 fn transform(c: Camera) -> Affine {
@@ -226,7 +230,14 @@ impl Drawing {
                 stroke(scene, path, width, ink);
             }
             for (kind, (p, angle)) in kinds.into_iter().zip(ends) {
-                tip(scene, kind, p, angle, width, length, ink);
+                if let Some(marker) = tip_path(kind, p, angle, width, length) {
+                    if kind == Tip::Bar {
+                        stroke(scene, &marker, width, ink);
+                    } else {
+                        scene.set_paint(ink);
+                        scene.fill_path(&marker);
+                    }
+                }
             }
             if grouped {
                 scene.pop_layer();
@@ -299,6 +310,19 @@ impl Drawing {
     }
 }
 
+pub(crate) fn label_layout(
+    fonts: &mut FontContext,
+    layout: &mut LayoutContext<usize>,
+    label: &str,
+) -> parley::Layout<usize> {
+    let mut builder = layout.ranged_builder(fonts, label, 1., false);
+    builder.push_default(StyleProperty::FontSize(14.));
+    builder.push_default(StyleProperty::FontFamily(Font::Sans.family().into()));
+    let mut text = builder.build(label);
+    text.break_all_lines(None);
+    text
+}
+
 pub fn paint_label(
     scene: &mut Scene,
     resources: &mut Resources,
@@ -308,14 +332,10 @@ pub fn paint_label(
     c: Camera,
 ) {
     let style = &line.details.style;
-    if style.label.is_empty() || c.scale < 0.15 {
+    if style.label.is_empty() {
         return;
     }
-    let mut builder = layout.ranged_builder(fonts, &style.label, 1., false);
-    builder.push_default(StyleProperty::FontSize(14.));
-    builder.push_default(StyleProperty::FontFamily(Font::Sans.family().into()));
-    let mut text = builder.build(&style.label);
-    text.break_all_lines(None);
+    let text = label_layout(fonts, layout, &style.label);
     let width = f64::from(text.width()).max(1.);
     let route = &line.route;
     let middle = route.length * line.details.position;
