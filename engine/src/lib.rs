@@ -2,6 +2,7 @@
 #![forbid(unsafe_code)]
 
 mod document;
+pub mod provider;
 use document::point;
 pub use document::{
     Connector, Document, Error, Id, Point, Port, Preview, Rectangle, Segment, Side,
