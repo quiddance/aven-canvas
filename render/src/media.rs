@@ -105,3 +105,53 @@ impl Media {
         scene.reset_paint_transform();
     }
 }
+
+// The viewer only resolves canonical, already stored provider sources.
+#[cfg(target_arch = "wasm32")]
+#[wasm_bindgen::prelude::wasm_bindgen]
+pub fn media_player(kind: &str, source: &str) -> Option<String> {
+    serde_json::to_string(&canvas_engine::provider::player(kind, source)?).ok()
+}
+
+// An empty expected kind selects paste normalization. For playback the
+// host supplies the stored kind, so a mismatch cannot become a new player.
+#[cfg(not(target_arch = "wasm32"))]
+#[unsafe(no_mangle)]
+unsafe extern "C" fn aven_folio_provider(
+    input: *const u8,
+    len: usize,
+    kind: *const u8,
+    kind_len: usize,
+    out: *mut u8,
+    capacity: usize,
+) -> usize {
+    if input.is_null()
+        || len > 4096
+        || out.is_null()
+        || kind_len > 8
+        || (kind_len > 0 && kind.is_null())
+    {
+        return 0;
+    }
+    std::panic::catch_unwind(|| {
+        let bytes = unsafe { std::slice::from_raw_parts(input, len) };
+        let value = std::str::from_utf8(bytes).ok()?;
+        let provider = if kind_len == 0 {
+            canvas_engine::provider::link(value)?
+        } else {
+            let expected = unsafe { std::slice::from_raw_parts(kind, kind_len) };
+            canvas_engine::provider::player(std::str::from_utf8(expected).ok()?, value)?
+        };
+        let result = serde_json::to_vec(&provider).ok()?;
+        if result.len() > capacity {
+            return None;
+        }
+        unsafe {
+            std::ptr::copy_nonoverlapping(result.as_ptr(), out, result.len());
+        }
+        Some(result.len())
+    })
+    .ok()
+    .flatten()
+    .unwrap_or_default()
+}
